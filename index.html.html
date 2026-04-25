@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Routine Road Trip - Year 5 ESL</title>
+    <style>
+        :root {
+            --sky-blue: #87CEEB;
+            --grass-green: #7cfc00;
+            --road-grey: #444;
+            --monster-purple: #9b59b6;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--sky-blue);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* --- UI Elements --- */
+        #ui-layer {
+            position: absolute;
+            top: 20px;
+            z-index: 100;
+            text-align: center;
+            width: 100%;
+        }
+
+        .stats {
+            background: rgba(255, 255, 255, 0.9);
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-weight: bold;
+            display: inline-block;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        /* --- Game World --- */
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(to bottom, var(--sky-blue) 60%, var(--grass-green) 60%);
+            overflow: hidden;
+        }
+
+        #road {
+            position: absolute;
+            top: 70%;
+            width: 100%;
+            height: 120px;
+            background-color: var(--road-grey);
+            border-top: 5px solid #fff;
+            border-bottom: 5px solid #fff;
+        }
+
+        .road-line {
+            position: absolute;
+            top: 50%;
+            width: 100%;
+            height: 4px;
+            border-top: 4px dashed white;
+            transform: translateY(-50%);
+        }
+
+        /* --- Car --- */
+        #car {
+            position: absolute;
+            bottom: 15%;
+            left: 50px;
+            font-size: 60px;
+            transition: left 2s ease-in-out;
+            z-index: 10;
+        }
+
+        /* --- Monster --- */
+        #monster {
+            position: absolute;
+            bottom: 15%;
+            right: -150px; /* Start off screen */
+            font-size: 80px;
+            transition: right 1s ease-out;
+            z-index: 5;
+        }
+
+        /* --- Speech Bubble --- */
+        #speech-bubble {
+            position: absolute;
+            bottom: 40%;
+            right: 150px;
+            background: white;
+            padding: 20px;
+            border-radius: 20px;
+            max-width: 300px;
+            display: none;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+            font-size: 1.2rem;
+            text-align: center;
+        }
+
+        #speech-bubble::after {
+            content: '';
+            position: absolute;
+            bottom: -15px;
+            right: 50px;
+            border-width: 15px 15px 0;
+            border-style: solid;
+            border-color: white transparent;
+        }
+
+        /* --- Controls --- */
+        .controls {
+            position: fixed;
+            bottom: 30px;
+            display: flex;
+            gap: 20px;
+        }
+
+        button {
+            padding: 15px 30px;
+            font-size: 1.2rem;
+            cursor: pointer;
+            border: none;
+            border-radius: 50px;
+            background: #ff5722;
+            color: white;
+            font-weight: bold;
+            box-shadow: 0 5px #bf360c;
+            transition: 0.2s;
+        }
+
+        button:active {
+            box-shadow: 0 2px #bf360c;
+            transform: translateY(3px);
+        }
+
+        button:disabled {
+            background: #ccc;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        .mic-active {
+            animation: pulse 1.5s infinite;
+            background: #4caf50 !important;
+            box-shadow: 0 5px #2e7d32 !important;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        /* --- Overlay --- */
+        #overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="overlay">
+        <h1>🚗 Routine Road Trip 👾</h1>
+        <p>Help the car reach the finish line by answering the Routine Monsters!</p>
+        <button onclick="startGame()">Start Adventure</button>
+    </div>
+
+    <div id="ui-layer">
+        <div class="stats">
+            Progress: <span id="progress-text">1 / 10</span> ⭐
+            Stars: <span id="star-count">0</span>
+        </div>
+    </div>
+
+    <div id="game-container">
+        <div id="road"><div class="road-line"></div></div>
+        <div id="car">🚗</div>
+        <div id="monster">👾</div>
+        <div id="speech-bubble">
+            <p id="question-text">Hello! Ready to speak?</p>
+            <p id="feedback-text" style="color: #4caf50; font-weight: bold;"></p>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button id="mic-btn" onclick="startListening()" disabled>Hold to Speak 🎤</button>
+        <button id="next-btn" onclick="nextQuestion()" style="display:none;">Next Monster ➡️</button>
+        <button id="restart-btn" onclick="location.reload()" style="display:none;">Restart 🔄</button>
+    </div>
+
+    <script>
+        const questions = [
+            "What time do you wake up every day?",
+            "What do you do after you wake up?",
+            "Do you eat breakfast? What do you usually eat?",
+            "How do you go to school?",
+            "What is your favourite subject at school? Why?",
+            "What do you do during recess?",
+            "What time do you go home from school?",
+            "What do you do after school?",
+            "Do you help your family at home? What do you do?",
+            "What do you do before you go to bed?"
+        ];
+
+        let currentStep = 0;
+        let stars = 0;
+
+        // Speech Recognition Setup
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const recognition = new SpeechRecognition();
+        recognition.continuous = false;
+        recognition.interimResults = false;
+        recognition.lang = 'en-US';
+
+        const car = document.getElementById('car');
+        const monster = document.getElementById('monster');
+        const bubble = document.getElementById('speech-bubble');
+        const qText = document.getElementById('question-text');
+        const fText = document.getElementById('feedback-text');
+        const micBtn = document.getElementById('mic-btn');
+        const nextBtn = document.getElementById('next-btn');
+
+        function startGame() {
+            document.getElementById('overlay').style.display = 'none';
+            spawnMonster();
+        }
+
+        function spawnMonster() {
+            // Reset UI
+            micBtn.style.display = 'block';
+            micBtn.disabled = false;
+            nextBtn.style.display = 'none';
+            fText.innerText = "";
+            
+            // Move Monster In
+            monster.style.right = '100px';
+            setTimeout(() => {
+                bubble.style.display = 'block';
+                qText.innerText = questions[currentStep];
+                document.getElementById('progress-text').innerText = `${currentStep + 1} / 10`;
+            }, 800);
+        }
+
+        function startListening() {
+            recognition.start();
+            micBtn.innerText = "Listening... 👂";
+            micBtn.classList.add('mic-active');
+        }
+
+        recognition.onresult = (event) => {
+            const transcript = event.results[0][0].transcript;
+            console.log("Student said: " + transcript);
+            
+            // CLT Logic: If they said anything, it's a success!
+            if (transcript.length > 2) {
+                success();
+            }
+        };
+
+        recognition.onspeechend = () => {
+            recognition.stop();
+            micBtn.classList.remove('mic-active');
+            micBtn.innerText = "Hold to Speak 🎤";
+        };
+
+        recognition.onerror = () => {
+            micBtn.classList.remove('mic-active');
+            micBtn.innerText = "Try Again 🎤";
+        };
+
+        function success() {
+            stars += 10;
+            document.getElementById('star-count').innerText = stars;
+            fText.innerText = "Good job! Keep speaking! 🌟";
+            micBtn.disabled = true;
+            
+            setTimeout(() => {
+                // Move car forward past monster
+                car.style.left = '60%'; 
+                
+                setTimeout(() => {
+                    // Hide monster and reset car
+                    monster.style.right = '-200px';
+                    bubble.style.display = 'none';
+                    car.style.transition = 'none';
+                    car.style.left = '50px';
+                    
+                    setTimeout(() => {
+                        car.style.transition = 'left 2s ease-in-out';
+                        if (currentStep < questions.length - 1) {
+                            currentStep++;
+                            spawnMonster();
+                        } else {
+                            endGame();
+                        }
+                    }, 50);
+                }, 2000);
+            }, 1000);
+        }
+
+        function endGame() {
+            bubble.style.display = 'block';
+            qText.innerText = "You finished the road trip! Awesome job! 🎉";
+            micBtn.style.display = 'none';
+            document.getElementById('restart-btn').style.display = 'block';
+        }
+    </script>
+</body>
+</html>
